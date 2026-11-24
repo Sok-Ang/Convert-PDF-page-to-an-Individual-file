@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Student Report Splitter</title>
+<link rel="stylesheet" href="styles.css">
+<!-- <style>
+</style> -->
+</head>
+<body>
+<main>
+  <h1>Student Report Splitter</h1>
+  <p class="sub">Splits one big PDF into a file per student and names each file after the student. Everything runs in your browser; nothing is uploaded.</p>
+
+  <div class="card">
+    <div id="drop" tabindex="0"><b>Click to choose a PDF</b> or drop it here<br><span id="fname"></span></div>
+    <input id="file" type="file" accept="application/pdf" hidden>
+    <div class="opts">
+      <label>Pages per student <input id="ppc" type="number" min="1" value="2"></label>
+      <label><input id="prefix" type="checkbox" checked> Put Ref. No. in front of the name</label>
+      <label>Class folder <input id="cls" type="text" placeholder="auto, e.g. 1A" style="width:130px"></label>
+      <button id="go" disabled>Split PDF</button>
+    </div>
+    <div class="bar" id="bar"><i id="barfill"></i></div>
+    <div id="status">Page 1 of each student should hold the “Name : … Group :” line; the next page (comments) is attached to it.</div>
+  </div>
+
+  <div class="card" id="results" hidden>
+    <div class="head">
+      <strong id="count"></strong>
+      <button id="zip">Download all as ZIP</button>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>Pages</th><th>File name (editable)</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="scripts.js"></script>
+</body>
+</html>
