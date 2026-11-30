@@ -22,7 +22,14 @@
     <div class="opts">
       <label>Pages per student <input id="ppc" type="number" min="1" value="2"></label>
       <label><input id="autoSplit" type="checkbox"> Auto-detect by “Name :”</label>
-      <label><input id="prefix" type="checkbox" checked> Put Ref. No. in front of the name</label>
+      <label>File name
+        <select id="nameFmt">
+          <option value="ref_name">01_Student_Name</option>
+          <option value="name">Student_Name</option>
+          <option value="grade_ref_name">1A_01_Student_Name</option>
+          <option value="grade_name">1A_Student_Name</option>
+        </select>
+      </label>
       <label>Class folder <input id="cls" type="text" placeholder="auto, e.g. 1A" style="width:130px"></label>
       <button id="go" disabled>Split PDF</button>
     </div>
@@ -63,12 +70,21 @@
     </div>
     <div class="opts">
       <button id="cGo" disabled>Combine &amp; Download</button>
+      <button id="cSplitNow" class="ghost" disabled>Combine &amp; Split Now</button>
       <button id="cToSplit" class="ghost" disabled>Combine &amp; Load into Splitter</button>
       <button id="cSwap" class="ghost" type="button" disabled>⇄ Swap PDFs</button>
     </div>
     <div id="cStatus" class="cstatus">Choose two PDF files to combine.</div>
   </div>
 </main>
+
+<dialog id="previewDlg" aria-labelledby="previewTitle">
+  <div class="dlg-head">
+    <strong id="previewTitle">Preview</strong>
+    <button id="previewClose" class="ghost" type="button">Close</button>
+  </div>
+  <iframe id="previewFrame" title="PDF Preview"></iframe>
+</dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>

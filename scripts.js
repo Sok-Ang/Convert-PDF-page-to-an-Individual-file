@@ -18,7 +18,7 @@ function saveSettings() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       ppc: $("ppc").value,
       autoSplit: $("autoSplit").checked,
-      prefix: $("prefix").checked,
+      nameFmt: $("nameFmt").value,
       cMode: $("cMode").value,
       cStep1: $("cStep1").value,
       cStep2: $("cStep2").value,
@@ -33,7 +33,8 @@ function loadSettings() {
   try { s = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch (e) {}
   if (s.ppc) $("ppc").value = s.ppc;
   if (typeof s.autoSplit === "boolean") $("autoSplit").checked = s.autoSplit;
-  if (typeof s.prefix === "boolean") $("prefix").checked = s.prefix;
+  if (s.nameFmt) $("nameFmt").value = s.nameFmt;
+  else if (s.prefix === false) $("nameFmt").value = "name";
   if (s.cMode) $("cMode").value = s.cMode;
   if (s.cStep1) $("cStep1").value = s.cStep1;
   if (s.cStep2) $("cStep2").value = s.cStep2;
@@ -50,7 +51,7 @@ $("themeBtn").onclick = () => {
   saveSettings();
 };
 
-["ppc", "autoSplit", "prefix", "cMode", "cStep1", "cStep2", "cRev2"].forEach(id => {
+["ppc", "autoSplit", "nameFmt", "cMode", "cStep1", "cStep2", "cRev2"].forEach(id => {
   $(id).addEventListener("change", () => {
     $("ppc").disabled = $("autoSplit").checked;
     $("cStepWrap").style.display = $("cMode").value === "interleave" ? "flex" : "none";
@@ -119,7 +120,7 @@ function parseStudentMeta(text, fallbackRef) {
   };
 }
 
-$("go").onclick = async () => {
+async function runSplit() {
   if (!srcBytes) return;
   $("go").disabled = true; items = [];
   try {
@@ -182,7 +183,9 @@ $("go").onclick = async () => {
   } catch (e) {
     console.error(e); setStatus("Error: " + (e.message || e), true);
   } finally { $("go").disabled = false; setTimeout(() => setProgress(null), 600); }
-};
+}
+
+$("go").onclick = runSplit;
 
 function sanitizePdfName(raw, fallback = "unknown.pdf") {
   let name = String(raw || "").replace(/[\\\/:*?"<>|]/g, "").trim() || fallback;
@@ -191,9 +194,29 @@ function sanitizePdfName(raw, fallback = "unknown.pdf") {
 }
 
 function fileName(it) {
-  const base = $("prefix").checked ? String(it.ref).padStart(2, "0") + "_" + it.name : it.name;
-  return base.replace(/\.pdf$/i, "") + ".pdf";
+  const fmt = $("nameFmt").value;
+  const ref = String(it.ref).padStart(2, "0");
+  const grade = it.grade ? clean(it.grade) : "";
+  const parts = [];
+  if ((fmt === "grade_ref_name" || fmt === "grade_name") && grade) parts.push(grade);
+  if (fmt === "ref_name" || fmt === "grade_ref_name") parts.push(ref);
+  parts.push(it.name);
+  return parts.join("_").replace(/\.pdf$/i, "") + ".pdf";
 }
+
+let previewUrl = null;
+function openPreview(title, bytes) {
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+  $("previewTitle").textContent = title;
+  $("previewFrame").src = previewUrl;
+  $("previewDlg").showModal();
+}
+$("previewClose").onclick = () => $("previewDlg").close();
+$("previewDlg").addEventListener("close", () => {
+  $("previewFrame").src = "about:blank";
+  if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
+});
 
 function render() {
   $("results").hidden = false;
@@ -216,17 +239,20 @@ function render() {
       const dw = document.createElement("div"); dw.className = "warn"; dw.textContent = "Duplicate file name"; td2.appendChild(dw);
     }
     const td3 = document.createElement("td");
-    const b = document.createElement("button"); b.className = "ghost"; b.textContent = "Download";
+    td3.className = "row-acts";
+    const pBtn = document.createElement("button"); pBtn.className = "ghost"; pBtn.type = "button"; pBtn.textContent = "Preview";
+    pBtn.onclick = () => openPreview(sanitizePdfName(it._input ? it._input.value : fileName(it)), it.bytes);
+    const b = document.createElement("button"); b.className = "ghost"; b.type = "button"; b.textContent = "Download";
     b.onclick = () => {
       const raw = it._input ? it._input.value : fileName(it);
       save(sanitizePdfName(raw), new Blob([it.bytes], { type: "application/pdf" }));
     };
-    td3.appendChild(b);
+    td3.append(pBtn, b);
     tr.append(td1, td2, td3); tb.appendChild(tr);
     it._input = inp;
   });
 }
-$("prefix").onchange = () => {
+$("nameFmt").onchange = () => {
   if (!items.length) return;
   for (const it of items) {
     if (it.custom == null && it._input) it._input.value = fileName(it);
@@ -284,6 +310,7 @@ function renderCombineLabel(slot) {
 function updateCombineUi() {
   const ready = !!(combineBytes[0] && combineBytes[1]);
   $("cGo").disabled = !ready;
+  $("cSplitNow").disabled = !ready;
   $("cToSplit").disabled = !ready;
   $("cSwap").disabled = !(combineBytes[0] || combineBytes[1]);
   if (!ready) {
@@ -351,10 +378,10 @@ async function buildCombinedPdf(bytes1, bytes2, mode, reverse2, step1, step2) {
   return { bytes: await out.save(), n1, n2, total: out.getPageCount() };
 }
 
-async function runCombine(sendToSplitter) {
+async function runCombine(action) {
   if (!combineBytes[0] || !combineBytes[1]) return;
-  const btn1 = $("cGo"), btn2 = $("cToSplit"), btn3 = $("cSwap");
-  btn1.disabled = true; btn2.disabled = true; btn3.disabled = true;
+  const btns = [$("cGo"), $("cSplitNow"), $("cToSplit"), $("cSwap")];
+  btns.forEach(b => { b.disabled = true; });
   try {
     const mode = $("cMode").value, reverse2 = $("cRev2").checked;
     const step1 = Math.max(1, parseInt($("cStep1").value, 10) || 1);
@@ -365,10 +392,19 @@ async function runCombine(sendToSplitter) {
     const diffNote = mode === "interleave" && Math.ceil(res.n1 / step1) !== Math.ceil(res.n2 / step2)
       ? " (turn counts differed: " + res.n1 + " vs " + res.n2 + " pages; extra pages appended)"
       : "";
-    if (sendToSplitter) {
+    if (action === "load" || action === "split") {
+      if (mode === "interleave" && !$("autoSplit").checked) {
+        $("ppc").value = String(step1 + step2);
+        saveSettings();
+      }
       loadIntoSplitter(res.bytes, outName, "Combined PDF (" + res.total + " pages) loaded. Click “Split PDF”.");
-      setStatus("Combined " + res.total + " pages and loaded into Splitter" + diffNote + ".", false, "cStatus");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      setStatus("Combined " + res.total + " pages" + (action === "split" ? " and splitting…" : " and loaded into Splitter") + diffNote + ".", false, "cStatus");
+      if (action === "split") {
+        await runSplit();
+        $("results").scrollIntoView({ behavior: "smooth" });
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
     } else {
       save(outName, new Blob([res.bytes], { type: "application/pdf" }));
       setStatus("Downloaded " + outName + " (" + res.total + " pages)" + diffNote + ".", false, "cStatus");
@@ -378,10 +414,13 @@ async function runCombine(sendToSplitter) {
     setStatus("Error combining PDFs: " + (e.message || e), true, "cStatus");
   } finally {
     const ready = !!(combineBytes[0] && combineBytes[1]);
-    btn1.disabled = !ready; btn2.disabled = !ready;
-    btn3.disabled = !(combineBytes[0] || combineBytes[1]);
+    $("cGo").disabled = !ready;
+    $("cSplitNow").disabled = !ready;
+    $("cToSplit").disabled = !ready;
+    $("cSwap").disabled = !(combineBytes[0] || combineBytes[1]);
   }
 }
 
-$("cGo").onclick = () => runCombine(false);
-$("cToSplit").onclick = () => runCombine(true);
+$("cGo").onclick = () => runCombine("download");
+$("cSplitNow").onclick = () => runCombine("split");
+$("cToSplit").onclick = () => runCombine("load");
