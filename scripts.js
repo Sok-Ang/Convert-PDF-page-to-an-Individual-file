@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-let srcBytes = null, items = [];
+let srcBytes = null, srcLabel = "", items = [];
 const STORAGE_KEY = "srs_settings_v1";
 
 try {
@@ -80,10 +80,22 @@ bindDropZone($("drop"), $("file"), load);
 
 function loadIntoSplitter(bytes, label, statusMsg) {
   srcBytes = bytes;
+  srcLabel = label;
   $("fname").textContent = label + " (" + (bytes.byteLength / 1048576).toFixed(1) + " MB)";
-  $("go").disabled = false; $("results").hidden = true; items = []; $("cls").value = "";
+  $("go").disabled = false; $("previewSrc").disabled = false; $("results").hidden = true; items = []; $("cls").value = "";
   setStatus(statusMsg);
 }
+
+$("previewSrc").onclick = async () => {
+  if (!srcBytes) return;
+  let diag = null;
+  try {
+    const pdf = await pdfjsLib.getDocument({ data: srcBytes.slice() }).promise;
+    const text = await pageText(await pdf.getPage(1));
+    diag = { found: NAME_RE.test(text), page: 1, text };
+  } catch (e) {}
+  openPreview(srcLabel || "Source PDF", srcBytes, diag);
+};
 
 async function load(f) {
   if (!isPdfFile(f)) { setStatus("Please choose a PDF file.", true); return; }
@@ -168,7 +180,7 @@ async function runSplit() {
       const idx = []; for (let i = start; i < end; i++) idx.push(i);
       (await out.copyPages(lib, idx)).forEach(p => out.addPage(p));
       const bytes = await out.save();
-      items.push({ start: start + 1, end, bytes, ...meta });
+      items.push({ start: start + 1, end, bytes, text, ...meta });
       const baseProg = auto ? 0.4 : 0;
       setProgress(baseProg + ((n + 1) / chunks.length) * (1 - baseProg));
       setStatus("Processing student " + (n + 1) + " of " + chunks.length + "…");
@@ -205,10 +217,29 @@ function fileName(it) {
 }
 
 let previewUrl = null;
-function openPreview(title, bytes) {
+function openPreview(title, bytes, diag = null) {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
   $("previewTitle").textContent = title;
+  const noteEl = $("previewNote"), wrapEl = $("previewTextWrap"), textEl = $("previewText");
+  if (diag && !diag.found) {
+    noteEl.hidden = false;
+    noteEl.textContent = !diag.text.trim()
+      ? "No selectable text found on page " + diag.page + " — this PDF looks like a scanned image (OCR needed for auto-naming)."
+      : "Could not match “Name : …” on page " + diag.page + ". Check the extracted text below to see how the fields are formatted.";
+  } else {
+    noteEl.hidden = true;
+    noteEl.textContent = "";
+  }
+  if (diag && diag.text != null) {
+    wrapEl.hidden = false;
+    wrapEl.open = !diag.found;
+    textEl.textContent = diag.text.trim() || "(empty — no text layer found on this page)";
+  } else {
+    wrapEl.hidden = true;
+    wrapEl.open = false;
+    textEl.textContent = "";
+  }
   $("previewFrame").src = previewUrl;
   $("previewDlg").showModal();
 }
@@ -234,14 +265,20 @@ function render() {
     const inp = document.createElement("input"); inp.type = "text"; inp.value = it.custom != null ? it.custom : fileName(it);
     inp.oninput = () => { it.custom = inp.value; };
     td2.appendChild(inp);
-    if (!it.found) { const w = document.createElement("div"); w.className = "warn"; w.textContent = "Name not found on page " + it.start; td2.appendChild(w); }
+    if (!it.found) {
+      const w = document.createElement("div"); w.className = "warn";
+      w.textContent = !it.text.trim()
+        ? "Name not found on page " + it.start + " (no text layer — scanned PDF?)"
+        : "Name not found on page " + it.start + " — click Preview to inspect";
+      td2.appendChild(w);
+    }
     if ((nameCounts.get(sanitizePdfName(inp.value).toLowerCase()) || 0) > 1) {
       const dw = document.createElement("div"); dw.className = "warn"; dw.textContent = "Duplicate file name"; td2.appendChild(dw);
     }
     const td3 = document.createElement("td");
     td3.className = "row-acts";
     const pBtn = document.createElement("button"); pBtn.className = "ghost"; pBtn.type = "button"; pBtn.textContent = "Preview";
-    pBtn.onclick = () => openPreview(sanitizePdfName(it._input ? it._input.value : fileName(it)), it.bytes);
+    pBtn.onclick = () => openPreview(sanitizePdfName(it._input ? it._input.value : fileName(it)), it.bytes, { found: it.found, page: it.start, text: it.text });
     const b = document.createElement("button"); b.className = "ghost"; b.type = "button"; b.textContent = "Download";
     b.onclick = () => {
       const raw = it._input ? it._input.value : fileName(it);
@@ -313,6 +350,8 @@ function updateCombineUi() {
   $("cSplitNow").disabled = !ready;
   $("cToSplit").disabled = !ready;
   $("cSwap").disabled = !(combineBytes[0] || combineBytes[1]);
+  $("cPrev1").disabled = !combineBytes[0];
+  $("cPrev2").disabled = !combineBytes[1];
   if (!ready) {
     setStatus(combineBytes[0] || combineBytes[1] ? "Choose the other PDF file." : "Choose two PDF files to combine.", false, "cStatus");
     return;
@@ -380,7 +419,7 @@ async function buildCombinedPdf(bytes1, bytes2, mode, reverse2, step1, step2) {
 
 async function runCombine(action) {
   if (!combineBytes[0] || !combineBytes[1]) return;
-  const btns = [$("cGo"), $("cSplitNow"), $("cToSplit"), $("cSwap")];
+  const btns = [$("cGo"), $("cSplitNow"), $("cToSplit"), $("cSwap"), $("cPrev1"), $("cPrev2")];
   btns.forEach(b => { b.disabled = true; });
   try {
     const mode = $("cMode").value, reverse2 = $("cRev2").checked;
@@ -418,8 +457,13 @@ async function runCombine(action) {
     $("cSplitNow").disabled = !ready;
     $("cToSplit").disabled = !ready;
     $("cSwap").disabled = !(combineBytes[0] || combineBytes[1]);
+    $("cPrev1").disabled = !combineBytes[0];
+    $("cPrev2").disabled = !combineBytes[1];
   }
 }
+
+$("cPrev1").onclick = () => { if (combineBytes[0]) openPreview(combineMeta[0].name, combineBytes[0]); };
+$("cPrev2").onclick = () => { if (combineBytes[1]) openPreview(combineMeta[1].name, combineBytes[1]); };
 
 $("cGo").onclick = () => runCombine("download");
 $("cSplitNow").onclick = () => runCombine("split");

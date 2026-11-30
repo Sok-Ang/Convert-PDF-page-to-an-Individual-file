@@ -32,6 +32,7 @@
       </label>
       <label>Class folder <input id="cls" type="text" placeholder="auto, e.g. 1A" style="width:130px"></label>
       <button id="go" disabled>Split PDF</button>
+      <button id="previewSrc" class="ghost" type="button" disabled>Preview PDF</button>
     </div>
     <div class="bar" id="bar"><i id="barfill"></i></div>
     <div id="status">Page 1 of each student should hold the “Name : … Ref. No : … Grade : …” fields; any following pages up to “Pages per student” are attached to it.</div>
@@ -73,6 +74,8 @@
       <button id="cSplitNow" class="ghost" disabled>Combine &amp; Split Now</button>
       <button id="cToSplit" class="ghost" disabled>Combine &amp; Load into Splitter</button>
       <button id="cSwap" class="ghost" type="button" disabled>⇄ Swap PDFs</button>
+      <button id="cPrev1" class="ghost" type="button" disabled>Preview 1</button>
+      <button id="cPrev2" class="ghost" type="button" disabled>Preview 2</button>
     </div>
     <div id="cStatus" class="cstatus">Choose two PDF files to combine.</div>
   </div>
@@ -83,6 +86,11 @@
     <strong id="previewTitle">Preview</strong>
     <button id="previewClose" class="ghost" type="button">Close</button>
   </div>
+  <div id="previewNote" class="preview-note" hidden></div>
+  <details id="previewTextWrap" hidden>
+    <summary>Extracted text from page (troubleshooting)</summary>
+    <pre id="previewText"></pre>
+  </details>
   <iframe id="previewFrame" title="PDF Preview"></iframe>
 </dialog>
 
