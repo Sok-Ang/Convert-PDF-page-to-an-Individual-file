@@ -4,8 +4,9 @@
 *{box-sizing:border-box}
 body{margin:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:860px;margin:0 auto;padding:24px 16px 48px}
+.top-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:20px}
 h1{font-size:22px;margin:0 0 4px}
-p.sub{margin:0 0 20px;color:var(--muted)}
+p.sub{margin:0;color:var(--muted)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
 #drop{border:2px dashed var(--line);border-radius:12px;padding:32px 16px;text-align:center;cursor:pointer;color:var(--muted)}
 #drop.over,#drop:focus-visible{border-color:var(--accent);color:var(--accent);outline:none}
@@ -13,12 +14,18 @@ p.sub{margin:0 0 20px;color:var(--muted)}
 .opts{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:14px}
 label{display:flex;align-items:center;gap:8px}
 input[type=number]{width:64px}
-input[type=number],input[type=text]{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit}
+input[type=number],input[type=text],select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit}
 button{background:var(--accent);color:var(--accent-t);border:0;border-radius:8px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer}
 button.ghost{background:transparent;color:var(--accent);border:1px solid var(--line);padding:5px 10px;font-weight:500}
 button:disabled{opacity:.5;cursor:not-allowed}
-#status{margin-top:12px;color:var(--muted)}
-#status.err{color:var(--err)}
+#status,.cstatus{margin-top:12px;color:var(--muted)}
+#status.err,.cstatus.err{color:var(--err)}
+.card-title{font-size:17px;margin:0 0 4px}
+.sub-sm{margin:0 0 14px;color:var(--muted);font-size:14px}
+.combine-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.drop-sm{border:2px dashed var(--line);border-radius:12px;padding:20px 14px;text-align:center;cursor:pointer;color:var(--muted)}
+.drop-sm.over,.drop-sm:focus-visible{border-color:var(--accent);color:var(--accent);outline:none}
+.drop-sm b{color:var(--text)}
 .bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:10px;display:none}
 .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .1s}
 .scroll{overflow-x:auto}

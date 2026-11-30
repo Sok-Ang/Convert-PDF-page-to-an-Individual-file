@@ -8,14 +8,20 @@
 </head>
 <body>
 <main>
-  <h1>Student Report Splitter</h1>
-  <p class="sub">Splits one big PDF into a file per student and names each file after the student. Everything runs in your browser; nothing is uploaded.</p>
+  <div class="top-row">
+    <div>
+      <h1>Student Report Splitter</h1>
+      <p class="sub">Splits one big PDF into a file per student and names each file after the student. Everything runs in your browser; nothing is uploaded.</p>
+    </div>
+    <button id="themeBtn" class="ghost" type="button" aria-label="Toggle color theme">Theme</button>
+  </div>
 
   <div class="card">
     <div id="drop" tabindex="0" role="button" aria-label="Choose or drop a PDF file"><b>Click to choose a PDF</b> or drop it here<br><span id="fname"></span></div>
     <input id="file" type="file" accept="application/pdf" hidden>
     <div class="opts">
       <label>Pages per student <input id="ppc" type="number" min="1" value="2"></label>
+      <label><input id="autoSplit" type="checkbox"> Auto-detect by “Name :”</label>
       <label><input id="prefix" type="checkbox" checked> Put Ref. No. in front of the name</label>
       <label>Class folder <input id="cls" type="text" placeholder="auto, e.g. 1A" style="width:130px"></label>
       <button id="go" disabled>Split PDF</button>
@@ -33,6 +39,34 @@
       <thead><tr><th>Pages</th><th>File name (editable)</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">Combine Two PDFs</h2>
+    <p class="sub-sm">Merge two PDFs into one — alternate pages (e.g. front + comments) or append them in order.</p>
+    <div class="combine-grid">
+      <div id="cDrop1" class="drop-sm" tabindex="0" role="button" aria-label="Choose or drop first PDF"><b>PDF 1</b> — Click or drop<br><span id="cName1"></span></div>
+      <div id="cDrop2" class="drop-sm" tabindex="0" role="button" aria-label="Choose or drop second PDF"><b>PDF 2</b> — Click or drop<br><span id="cName2"></span></div>
+    </div>
+    <input id="cFile1" type="file" accept="application/pdf" hidden>
+    <input id="cFile2" type="file" accept="application/pdf" hidden>
+    <div class="opts">
+      <label>Mode
+        <select id="cMode">
+          <option value="interleave">Alternate pages (1A, 1B, 2A, 2B…)</option>
+          <option value="append">Append (all of PDF 1, then PDF 2)</option>
+        </select>
+      </label>
+      <label id="cStepWrap">Take <input id="cStep1" type="number" min="1" value="1"> from PDF 1, <input id="cStep2" type="number" min="1" value="1"> from PDF 2</label>
+      <label><input id="cRev2" type="checkbox"> Reverse PDF 2 pages</label>
+      <label>Output name <input id="cOut" type="text" value="combined.pdf" style="width:150px"></label>
+    </div>
+    <div class="opts">
+      <button id="cGo" disabled>Combine &amp; Download</button>
+      <button id="cToSplit" class="ghost" disabled>Combine &amp; Load into Splitter</button>
+      <button id="cSwap" class="ghost" type="button" disabled>⇄ Swap PDFs</button>
+    </div>
+    <div id="cStatus" class="cstatus">Choose two PDF files to combine.</div>
   </div>
 </main>
 
