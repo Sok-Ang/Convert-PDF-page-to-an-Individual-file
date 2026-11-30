@@ -1,15 +1,16 @@
 const $ = id => document.getElementById(id);
-let srcBytes = null, items = [], downloads = null;
+let srcBytes = null, items = [];
 
-try { pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.min.js"; } catch (e) {}
-(async () => { try { downloads = await claude.use("downloads"); } catch (e) { downloads = null; } })();
+try {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+} catch (e) {}
 
 function setStatus(msg, err) { const s = $("status"); s.textContent = msg; s.className = err ? "err" : ""; }
 function setProgress(p) { $("bar").style.display = p == null ? "none" : "block"; if (p != null) $("barfill").style.width = (p * 100) + "%"; }
 
 const drop = $("drop"), fileIn = $("file");
 drop.onclick = () => fileIn.click();
-drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") fileIn.click(); };
+drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileIn.click(); } };
 drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
 drop.ondragleave = () => drop.classList.remove("over");
 drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]); };
@@ -49,16 +50,16 @@ $("go").onclick = async () => {
     const lib = await PDFLib.PDFDocument.load(srcBytes.slice());
     const total = lib.getPageCount();
     const nChunks = Math.ceil(total / per);
-    if (total % per) setStatus("Warning: " + total + " pages is not a multiple of " + per + ". The last student has fewer pages.", true);
+    const remainder = total % per;
 
     for (let n = 0; n < nChunks; n++) {
       const start = n * per, end = Math.min(start + per, total);
       const text = await pageText(await pdf.getPage(start + 1));
-      const m = text.match(/Name[\s\S]{0,15}?:\s*([A-Z\s'-]+?)(?=\s*(?:ID|:|\n|$))/i);
-      const r = text.match(/Ref\.\s*No\s*:\s*(\d+)/);
+      const m = text.match(/Name[\s\S]{0,15}?:\s*([\p{L}\s'-]+?)(?=\s+(?:ID\b|Ref\.|Grade\b)|\s*:|\n|$)/iu);
+      const r = text.match(/Ref\.\s*No\s*:\s*(\d+)/i);
       const name = m ? clean(m[1]) : "unknown";
-      const ref = r ? parseInt(r[1]) : n + 1;
-      const g = text.match(/Grade\s*:\s*([A-Za-z0-9\-]+)/);
+      const ref = r ? parseInt(r[1], 10) : n + 1;
+      const g = text.match(/Grade\s*:\s*([A-Za-z0-9\-]+)/i);
 
       const out = await PDFLib.PDFDocument.create();
       const idx = []; for (let i = start; i < end; i++) idx.push(i);
@@ -71,11 +72,20 @@ $("go").onclick = async () => {
     if (!$("cls").value.trim()) { const f = items.find(i => i.grade); if (f) $("cls").value = f.grade; }
     render();
     const miss = items.filter(i => !i.found).length;
-    setStatus(miss ? "Done, but " + miss + " student(s) had no name found. Edit them below." : "Done.", !!miss);
+    const notes = [];
+    if (remainder) notes.push(total + " pages is not a multiple of " + per + " (the last student has " + remainder + " page(s))");
+    if (miss) notes.push(miss + " student(s) had no name found — edit them below");
+    setStatus(notes.length ? "Done, with warnings: " + notes.join("; ") + "." : "Done.", notes.length > 0);
   } catch (e) {
     console.error(e); setStatus("Error: " + (e.message || e), true);
   } finally { $("go").disabled = false; setTimeout(() => setProgress(null), 600); }
 };
+
+function sanitizePdfName(raw, fallback = "unknown.pdf") {
+  let name = String(raw || "").replace(/[\\\/:*?"<>|]/g, "").trim() || fallback;
+  if (!/\.pdf$/i.test(name)) name += ".pdf";
+  return name;
+}
 
 function fileName(it) {
   const base = $("prefix").checked ? String(it.ref).padStart(2, "0") + "_" + it.name : it.name;
@@ -86,25 +96,33 @@ function render() {
   $("results").hidden = false;
   $("count").textContent = items.length + " files ready";
   const tb = $("rows"); tb.innerHTML = "";
-  items.forEach((it, i) => {
+  items.forEach(it => {
     const tr = document.createElement("tr");
     const td1 = document.createElement("td"); td1.textContent = it.start === it.end ? it.start : it.start + "–" + it.end;
     const td2 = document.createElement("td");
-    const inp = document.createElement("input"); inp.type = "text"; inp.value = fileName(it);
+    const inp = document.createElement("input"); inp.type = "text"; inp.value = it.custom != null ? it.custom : fileName(it);
     inp.oninput = () => { it.custom = inp.value; };
     td2.appendChild(inp);
     if (!it.found) { const w = document.createElement("div"); w.className = "warn"; w.textContent = "Name not found on page " + it.start; td2.appendChild(w); }
     const td3 = document.createElement("td");
     const b = document.createElement("button"); b.className = "ghost"; b.textContent = "Download";
-    b.onclick = () => save(it.custom || inp.value, new Blob([it.bytes], { type: "application/pdf" }));
+    b.onclick = () => {
+      const raw = it._input ? it._input.value : fileName(it);
+      save(sanitizePdfName(raw), new Blob([it.bytes], { type: "application/pdf" }));
+    };
     td3.appendChild(b);
     tr.append(td1, td2, td3); tb.appendChild(tr);
     it._input = inp;
   });
 }
-$("prefix").onchange = () => { if (items.length) { items.forEach(i => delete i.custom); render(); } };
+$("prefix").onchange = () => {
+  if (!items.length) return;
+  for (const it of items) {
+    if (it.custom == null && it._input) it._input.value = fileName(it);
+  }
+};
 
-async function save(filename, blob) {
+function save(filename, blob) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -118,18 +136,28 @@ async function save(filename, blob) {
 
 $("zip").onclick = async () => {
   if (!items.length) return;
-  const cls = ($("cls").value.trim() || "Class").replace(/[\\\/:*?"<>|]/g, "").replace(/\s+/g, "_");
-  const zip = new JSZip(), used = {};
-  const folder = zip.folder(cls);
-  for (const it of items) {
-    let name = (it._input ? it._input.value : fileName(it)).replace(/[\\\/:*?"<>|]/g, "").trim() || "unknown.pdf";
-    if (!/\.pdf$/i.test(name)) name += ".pdf";
-    const key = name.toLowerCase();
-    used[key] = (used[key] || 0) + 1;
-    if (used[key] > 1) name = name.replace(/\.pdf$/i, "") + "_" + used[key] + ".pdf";
-    folder.file(name, it.bytes);
+  const zipBtn = $("zip");
+  zipBtn.disabled = true;
+  try {
+    const cls = ($("cls").value.trim() || "Class").replace(/[\\\/:*?"<>|]/g, "").replace(/\s+/g, "_") || "Class";
+    const zip = new JSZip(), used = new Set();
+    const folder = zip.folder(cls);
+    for (const it of items) {
+      const baseName = sanitizePdfName(it._input ? it._input.value : fileName(it));
+      let candidate = baseName, n = 2;
+      while (used.has(candidate.toLowerCase())) {
+        candidate = baseName.replace(/\.pdf$/i, "") + "_" + n++ + ".pdf";
+      }
+      used.add(candidate.toLowerCase());
+      folder.file(candidate, it.bytes);
+    }
+    setStatus("Building ZIP…");
+    const blob = await zip.generateAsync({ type: "blob" });
+    save(cls + ".zip", blob);
+  } catch (e) {
+    console.error(e);
+    setStatus("Error building ZIP: " + (e.message || e), true);
+  } finally {
+    zipBtn.disabled = false;
   }
-  setStatus("Building ZIP…");
-  const blob = await zip.generateAsync({ type: "blob" });
-  await save(cls + ".zip", blob);
 };
